@@ -119,6 +119,9 @@ void mqtt_destroy()
 
 bool mqtt_send(char *topic, char *payload)
 {
+    if (!MQTTClient_isConnected(client) && !mqtt_connect())
+        return false;
+
     char topic_with_pfx[MAX_TOPIC_NAME_SIZE];
     if (strlen(topic_pfx) + strlen(topic) >= MAX_TOPIC_NAME_SIZE)
     {
@@ -145,8 +148,9 @@ bool mqtt_send(char *topic, char *payload)
 
 void mqtt_conn_lost_cb(void *context, char *cause)
 {
-    log_warn("Lost connection to mqtt broker: %s", cause);
-    mqtt_connect();
+    // Don't reconnect here: paho only waits 5 seconds for this callback to return and
+    // crashes if it takes longer. mqtt_send() reconnects before the next publish.
+    log_warn("Lost connection to mqtt broker: %s", cause ? cause : "unknown cause");
 }
 
 int mqtt_msg_arrived_cb(void *context, char *topicName, int topicLen, MQTTClient_message *message)
