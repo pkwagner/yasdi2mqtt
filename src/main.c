@@ -50,6 +50,7 @@ int main(int argc, char **argv)
     log_info("Configuration | MQTT_CLIENT_ID = %s", mqtt_client_id);
     log_info("Configuration | MQTT_QOS_LEVEL = %d", mqtt_qos_level);
     log_info("Configuration | MQTT_USER = %s", mqtt_user);
+    log_info("Configuration | MQTT_PASSWORD = ********");
 
     if (!mqtt_init(mqtt_server, mqtt_port, mqtt_ssl_cert, mqtt_user, mqtt_password, mqtt_topic_prefix, mqtt_qos_level, mqtt_client_id))
     {
