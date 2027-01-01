@@ -24,7 +24,6 @@ jobs:
         uses: docker/setup-buildx-action@v4
         with:
           version: latest
-          install: true
       - name: Authentication
         run: |
           echo "${{secrets.DOCKER_TOKEN}}" | docker login --username "${{secrets.DOCKER_USERNAME}}" --password-stdin
@@ -40,14 +39,14 @@ jobs:
             ALPINE_TAGS="$ALPINE_TAGS --tag ${DOCKER_IMAGE}:${GITHUB_REF#refs/tags/v}-alpine"
           fi
 
-          docker build \
+          docker buildx build \
             --file Dockerfile \
             --platform $DOCKER_PLATFORMS \
             --push \
             $TAGS \
             .
 
-          docker build \
+          docker buildx build \
             --file Dockerfile.alpine \
             --platform $DOCKER_PLATFORMS \
             --push \
