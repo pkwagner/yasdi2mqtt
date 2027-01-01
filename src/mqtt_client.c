@@ -18,7 +18,7 @@ MQTTClient client;
 MQTTClient_connectOptions options;
 MQTTClient_SSLOptions ssl_options;
 
-bool mqtt_connect();
+bool mqtt_connect(bool retry);
 void mqtt_conn_lost_cb(void *context, char *cause);
 int mqtt_msg_arrived_cb(void *context, char *topicName, int topicLen, MQTTClient_message *message);
 
@@ -71,10 +71,10 @@ bool mqtt_init(char *server, uint16_t port, char *ssl_cert, char *user, char *pa
         return false;
     }
 
-    return mqtt_connect();
+    return mqtt_connect(true);
 }
 
-bool mqtt_connect()
+bool mqtt_connect(bool retry)
 {
     int status;
 
@@ -104,11 +104,17 @@ bool mqtt_connect()
             log_warn("Connection refused while connecting to mqtt broker: Not authorized");
             return false;
         default:
-            log_warn("Unknown error while connecting to mqtt broker (status: %d). Going to retry in %d seconds...", status, MQTT_RECONNECT_INTERVAL);
+            log_warn("Unknown error while connecting to mqtt broker (status: %d)", status);
         }
 
-        sleep(MQTT_RECONNECT_INTERVAL);
-    } while (status != MQTTCLIENT_SUCCESS);
+        if (retry)
+        {
+            log_debug("Retrying mqtt connect in %d seconds...", MQTT_RECONNECT_INTERVAL);
+            sleep(MQTT_RECONNECT_INTERVAL);
+        }
+    } while (retry);
+
+    return false;
 }
 
 void mqtt_destroy()
@@ -119,6 +125,12 @@ void mqtt_destroy()
 
 bool mqtt_send(char *topic, char *payload)
 {
+    if (!MQTTClient_isConnected(client) && !mqtt_connect(false))
+    {
+        log_error("No connection to mqtt broker, discarding measurement");
+        return false;
+    }
+
     char topic_with_pfx[MAX_TOPIC_NAME_SIZE];
     if (strlen(topic_pfx) + strlen(topic) >= MAX_TOPIC_NAME_SIZE)
     {
@@ -145,8 +157,7 @@ bool mqtt_send(char *topic, char *payload)
 
 void mqtt_conn_lost_cb(void *context, char *cause)
 {
-    log_warn("Lost connection to mqtt broker: %s", cause);
-    mqtt_connect();
+    log_warn("Lost connection to mqtt broker: %s", cause ? cause : "unknown cause");
 }
 
 int mqtt_msg_arrived_cb(void *context, char *topicName, int topicLen, MQTTClient_message *message)
